@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=Edge" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FinFormat</title>
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <!-- Ao alterar os .js/.css, aumente o número de ?v= para o Excel buscar a versão nova -->
+  <script src="commands.js?v=3"></script>
+  <link rel="stylesheet" href="taskpane.css?v=3" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="logo">F</span><div><h1>FinFormat</h1><p>Configurações dos ciclos</p></div></div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="font" aria-selected="true">Cor da fonte</button>
+    <button role="tab" data-tab="fill" aria-selected="false">Preenchimento</button>
+    <button role="tab" data-tab="number" aria-selected="false">Números</button>
+  </nav>
+
+  <main id="panels">
+    <!-- Os três painéis são montados por taskpane.js -->
+  </main>
+
+  <details class="backup">
+    <summary>Backup da configuração</summary>
+    <p class="hint">Copie o texto abaixo e guarde (por exemplo, no LEIA-ME da pasta FinFormat). Se o Excel apagar as configurações, cole aqui e clique em Importar.</p>
+    <textarea id="backupText" rows="5" spellcheck="false"></textarea>
+    <div class="row-actions">
+      <button class="btn" id="btnCopy" type="button">Copiar</button>
+      <button class="btn" id="btnImport" type="button">Importar</button>
+    </div>
+  </details>
+
+  <footer class="bar">
+    <span id="status" class="status" aria-live="polite"></span>
+    <div class="bar-actions">
+      <button class="btn ghost" id="btnReset" type="button">Restaurar padrão</button>
+      <button class="btn primary" id="btnSave" type="button">Salvar</button>
+    </div>
+  </footer>
+
+  <template id="tplPanel">
+    <section class="panel" role="tabpanel">
+      <div class="block">
+        <div class="block-head"><h2>Atalho</h2></div>
+        <div class="shortcut">
+          <button class="keys" type="button" title="Clique e pressione a nova combinação"></button>
+          <span class="shortcut-help">Clique e pressione a nova combinação. Esc cancela.</span>
+        </div>
+        <p class="warn" hidden></p>
+      </div>
+      <div class="block">
+        <div class="block-head"><h2>Ciclo</h2><span class="count"></span></div>
+        <p class="hint list-hint"></p>
+        <ol class="items"></ol>
+        <div class="add"></div>
+      </div>
+    </section>
+  </template>
+
+  <script src="taskpane.js?v=3"></script>
+</body>
+</html>

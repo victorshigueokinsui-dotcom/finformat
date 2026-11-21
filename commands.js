@@ -1,26 +1,76 @@
 /*
- * FinFormat – ciclos de formatação para modelagem financeira
- * Sem macros: usa Office.js, então cada clique vira UM passo de Ctrl+Z.
+ * FinFormat – motor dos ciclos de formatação
+ * Sem macros: usa Office.js, então cada clique/atalho vira UM passo de Ctrl+Z.
  *
- * Para mudar cores ou formatos, edite apenas o bloco CONFIG abaixo.
+ * As cores, formatos e atalhos agora são configurados no painel
+ * "Configurar" dentro do Excel. Os valores abaixo são só o padrão de fábrica.
  */
 
-const CONFIG = {
-  // Ciclo de cor da fonte: preto -> azul (input) -> verde (link entre abas) -> vermelho (link externo)
+var FINFORMAT_DEFAULTS = {
   fontColors: ["#000000", "#0000FF", "#008000", "#FF0000"],
-
-  // Ciclo de preenchimento: null = sem preenchimento
   fillColors: [null, "#FFF2CC", "#F2F2F2"],
-
-  // Ciclo de formato numérico (positivo ; negativo ; zero)
-  // Códigos sempre em notação americana: vírgula = milhar, ponto = decimal
   numberFormats: [
     "#,##0;(#,##0);-",
     "#,##0.0;(#,##0.0);-",
     "0.0%;(0.0%);-",
     '0.0"x";(0.0"x");-'
-  ]
+  ],
+  shortcuts: {
+    fontCycle: "Ctrl+Shift+C",
+    fillCycle: "Ctrl+Shift+V",
+    numberCycle: "Ctrl+Shift+N"
+  }
 };
+
+var FINFORMAT_STORAGE_KEY = "finformat.config.v1";
+
+function finformatClone(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+
+// Garante que uma configuração lida do armazenamento tem tudo o que precisa.
+function finformatSanitize(cfg) {
+  var d = FINFORMAT_DEFAULTS;
+  var out = finformatClone(d);
+  if (!cfg || typeof cfg !== "object") return out;
+  var isHex = function (c) { return typeof c === "string" && /^#[0-9A-Fa-f]{6}$/.test(c); };
+
+  if (Array.isArray(cfg.fontColors)) {
+    var f = cfg.fontColors.filter(isHex);
+    if (f.length) out.fontColors = f;
+  }
+  if (Array.isArray(cfg.fillColors)) {
+    var fl = cfg.fillColors.filter(function (c) { return c === null || isHex(c); });
+    if (fl.length) out.fillColors = fl;
+  }
+  if (Array.isArray(cfg.numberFormats)) {
+    var n = cfg.numberFormats.filter(function (s) { return typeof s === "string" && s.trim() !== ""; });
+    if (n.length) out.numberFormats = n;
+  }
+  if (cfg.shortcuts && typeof cfg.shortcuts === "object") {
+    ["fontCycle", "fillCycle", "numberCycle"].forEach(function (k) {
+      if (typeof cfg.shortcuts[k] === "string" && cfg.shortcuts[k]) out.shortcuts[k] = cfg.shortcuts[k];
+    });
+  }
+  return out;
+}
+
+function finformatLoadConfig() {
+  try {
+    var raw = window.localStorage.getItem(FINFORMAT_STORAGE_KEY);
+    if (raw) return finformatSanitize(JSON.parse(raw));
+  } catch (e) { /* armazenamento indisponível: usa o padrão */ }
+  return finformatClone(FINFORMAT_DEFAULTS);
+}
+
+function finformatSaveConfig(cfg) {
+  var clean = finformatSanitize(cfg);
+  window.FINFORMAT_CONFIG = clean;
+  try { window.localStorage.setItem(FINFORMAT_STORAGE_KEY, JSON.stringify(clean)); } catch (e) { /* ignora */ }
+  return clean;
+}
+
+window.FINFORMAT_CONFIG = finformatLoadConfig();
 
 // ---------- utilitários ----------
 
@@ -30,7 +80,7 @@ function norm(value) {
 
 // Próximo item da lista; se o atual não estiver nela, volta para o primeiro.
 function nextItem(list, current) {
-  const i = list.findIndex((item) => norm(item) === norm(current));
+  var i = list.findIndex(function (item) { return norm(item) === norm(current); });
   return list[(i + 1) % list.length];
 }
 
@@ -43,15 +93,15 @@ function nextItem(list, current) {
  */
 async function runCycle(event, cycle) {
   try {
-    await Excel.run({ mergeUndoGroup: true }, async (context) => {
-      const selection = context.workbook.getSelectedRanges();
+    await Excel.run({ mergeUndoGroup: true }, async function (context) {
+      var selection = context.workbook.getSelectedRanges();
       selection.areas.load("items");
-      const active = context.workbook.getActiveCell();
+      var active = context.workbook.getActiveCell();
       cycle.load(active);
       await context.sync();
 
-      const next = cycle.next(active);
-      selection.areas.items.forEach((range) => cycle.apply(range, next));
+      var next = cycle.next(active);
+      selection.areas.items.forEach(function (range) { cycle.apply(range, next); });
       await context.sync();
     });
   } catch (error) {
@@ -63,47 +113,57 @@ async function runCycle(event, cycle) {
 
 // ---------- os 3 ciclos ----------
 
-const fontCycleDef = {
-  load: (cell) => cell.load("format/font/color"),
-  next: (cell) => nextItem(CONFIG.fontColors, cell.format.font.color),
-  apply: (range, color) => { range.format.font.color = color; }
+var fontCycleDef = {
+  load: function (cell) { cell.load("format/font/color"); },
+  next: function (cell) { return nextItem(window.FINFORMAT_CONFIG.fontColors, cell.format.font.color); },
+  apply: function (range, color) { range.format.font.color = color; }
 };
 
-const fillCycleDef = {
-  load: (cell) => cell.load("format/fill/color"),
-  next: (cell) => {
-    let current = cell.format.fill.color;
-    if (norm(current) === "#FFFFFF") current = null; // sem preenchimento
-    return nextItem(CONFIG.fillColors, current);
+var fillCycleDef = {
+  load: function (cell) { cell.load("format/fill/color"); },
+  next: function (cell) {
+    var list = window.FINFORMAT_CONFIG.fillColors;
+    var current = cell.format.fill.color;
+    // Excel devolve #FFFFFF para "sem preenchimento"; só tratamos assim se o
+    // branco não for, ele próprio, uma cor escolhida no ciclo.
+    var hasWhite = list.some(function (c) { return norm(c) === "#FFFFFF"; });
+    if (!hasWhite && norm(current) === "#FFFFFF") current = null;
+    return nextItem(list, current);
   },
-  apply: (range, color) => {
+  apply: function (range, color) {
     if (color == null) range.format.fill.clear();
     else range.format.fill.color = color;
   }
 };
 
-const numberCycleDef = {
-  load: (cell) => cell.load("numberFormat"),
-  next: (cell) => nextItem(CONFIG.numberFormats, cell.numberFormat[0][0]),
-  apply: (range, format) => { range.numberFormat = format; } // valor único vale para todas as células
+var numberCycleDef = {
+  load: function (cell) { cell.load("numberFormat"); },
+  next: function (cell) { return nextItem(window.FINFORMAT_CONFIG.numberFormats, cell.numberFormat[0][0]); },
+  apply: function (range, format) { range.numberFormat = format; } // valor único vale para todas as células
 };
 
 function fontCycle(event)   { return runCycle(event, fontCycleDef); }
 function fillCycle(event)   { return runCycle(event, fillCycleDef); }
 function numberCycle(event) { return runCycle(event, numberCycleDef); }
 
-// Registro dos botões da Faixa de Opções
-Office.onReady(() => {
+function openSettings(event) {
+  Office.addin.showAsTaskpane()
+    .catch(function (e) { console.error("FinFormat:", e); })
+    .then(function () { if (event && event.completed) event.completed(); });
+}
+
+// Registro dos botões e atalhos
+Office.onReady(function () {
   if (Office.actions && Office.actions.associate) {
     Office.actions.associate("fontCycle", fontCycle);
     Office.actions.associate("fillCycle", fillCycle);
     Office.actions.associate("numberCycle", numberCycle);
+    Office.actions.associate("openSettings", openSettings);
   }
 });
 
 // Compatibilidade com versões mais antigas do Excel
-if (typeof window !== "undefined") {
-  window.fontCycle = fontCycle;
-  window.fillCycle = fillCycle;
-  window.numberCycle = numberCycle;
-}
+window.fontCycle = fontCycle;
+window.fillCycle = fillCycle;
+window.numberCycle = numberCycle;
+window.openSettings = openSettings;

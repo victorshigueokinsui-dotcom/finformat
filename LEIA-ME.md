@@ -6,7 +6,7 @@ Add-in do Excel com 3 ciclos (Cor da Fonte, Preenchimento, Formato Numérico), s
 
 1. Em github.com, clique em **New repository**, nome **finformat**, marque **Public** e crie.
 2. Clique em **uploading an existing file** e arraste todo o conteúdo desta pasta
-   (`manifest.xml`, `commands.html`, `commands.js`, `LEIA-ME.md` e a pasta `assets`). Clique em **Commit changes**.
+   (`manifest.xml`, `taskpane.html`, `taskpane.js`, `taskpane.css`, `commands.js`, `shortcuts.json`, `LEIA-ME.md` e a pasta `assets`). Clique em **Commit changes**.
 3. Vá em **Settings → Pages**. Em *Branch*, escolha **main** e **/(root)** e clique em **Save**.
    Em 1–2 minutos o site fica em `https://victorshigueokinsui-dotcom.github.io/finformat/`.
 4. Teste no navegador: `https://victorshigueokinsui-dotcom.github.io/finformat/assets/logo-32.png` deve mostrar o ícone.
@@ -33,20 +33,19 @@ A aba **FinFormat** aparece na Faixa de Opções.
 Para cada botão: selecione células, clique algumas vezes e aperte **Ctrl+Z**. Cada clique deve voltar um passo.
 Teste também uma seleção com Ctrl+clique e uma coluna inteira.
 
-## 5. Mudar cores e formatos
+## 5. Configurar cores, formatos e atalhos (dentro do Excel)
 
-Edite o bloco `CONFIG` no topo do `commands.js` pelo GitHub. Depois, no `commands.html`,
-aumente o número em `commands.js?v=1` (para `v=2`, `v=3`...). Feche e reabra o Excel.
-Se a mudança não aparecer, limpe o cache apagando o conteúdo de
-`%LOCALAPPDATA%\Microsoft\Office\16.0\Wef\` com o Excel fechado.
+Aba **FinFormat → Configurar** abre um painel com três abas (Cor da fonte, Preenchimento, Números).
+Em cada uma você define:
 
-## Atalhos de teclado
+- **Atalho:** clique no atalho e pressione a nova combinação (precisa ter Ctrl ou Alt).
+- **Ciclo:** adicione, remova e reordene cores/formatos. ▶ aplica o item à seleção para testar.
 
-- Ctrl+Shift+C: ciclo de cor da fonte
-- Ctrl+Shift+V: ciclo de preenchimento (conflita com "colar valores" do Excel; na primeira vez o Excel pergunta qual usar)
-- Ctrl+Shift+N: ciclo de formato numérico
+Clique em **Salvar**. As configurações ficam guardadas no Excel deste computador (por usuário).
+Limpar o cache de add-ins (`%LOCALAPPDATA%\Microsoft\Office\16.0\Wef\`) apaga essas configurações:
+use **Backup da configuração** no painel para copiar e depois importar.
 
-Para mudar as teclas, edite `shortcuts.json`.
+Os valores de fábrica ficam em `FINFORMAT_DEFAULTS`, no topo do `commands.js`.
 
 ## Notas
 
