@@ -78,9 +78,40 @@ function norm(value) {
   return value == null ? "" : String(value).replace(/\s/g, "").toUpperCase();
 }
 
+/*
+ * O Excel às vezes guarda um formato de um jeito diferente do que foi aplicado
+ * (ex.: "0,0.0%" vira "#,##0.0%"). Para o ciclo não "voltar ao início", depois de
+ * aplicar um item lemos como o Excel o guardou e memorizamos a equivalência.
+ */
+var FINFORMAT_ALIAS_KEY = "finformat.aliases.v1";
+var finformatAliases = (function () {
+  try { return JSON.parse(window.localStorage.getItem(FINFORMAT_ALIAS_KEY)) || {}; } catch (e) { return {}; }
+})();
+
+function rememberAlias(cycleName, storedValue, listItem) {
+  var key = norm(storedValue);
+  if (!key || key === norm(listItem)) return;
+  finformatAliases[cycleName] = finformatAliases[cycleName] || {};
+  if (finformatAliases[cycleName][key] === listItem) return;
+  finformatAliases[cycleName][key] = listItem;
+  try { window.localStorage.setItem(FINFORMAT_ALIAS_KEY, JSON.stringify(finformatAliases)); } catch (e) { /* ignora */ }
+}
+
+// Posição do valor atual na lista (considerando as equivalências memorizadas).
+function indexInList(cycleName, list, current) {
+  var n = norm(current);
+  var i = list.findIndex(function (item) { return norm(item) === n; });
+  if (i >= 0) return i;
+  var alias = finformatAliases[cycleName] && finformatAliases[cycleName][n];
+  if (alias !== undefined) {
+    i = list.findIndex(function (item) { return norm(item) === norm(alias); });
+  }
+  return i;
+}
+
 // Próximo item da lista; se o atual não estiver nela, volta para o primeiro.
-function nextItem(list, current) {
-  var i = list.findIndex(function (item) { return norm(item) === norm(current); });
+function nextItem(list, current, cycleName) {
+  var i = indexInList(cycleName || "", list, current);
   return list[(i + 1) % list.length];
 }
 
@@ -89,9 +120,11 @@ function nextItem(list, current) {
  *  1. lê o formato da célula ativa (referência)
  *  2. calcula o próximo item do ciclo
  *  3. aplica em todas as áreas selecionadas (inclui seleções com Ctrl+clique)
+ *  4. lê como o Excel guardou o item e memoriza a equivalência
  * mergeUndoGroup garante que tudo vire um único Ctrl+Z.
  */
 async function runCycle(event, cycle) {
+  window.FINFORMAT_CONFIG = finformatLoadConfig();   // sempre a configuração mais recente
   try {
     await Excel.run({ mergeUndoGroup: true }, async function (context) {
       var selection = context.workbook.getSelectedRanges();
@@ -103,6 +136,13 @@ async function runCycle(event, cycle) {
       var next = cycle.next(active);
       selection.areas.items.forEach(function (range) { cycle.apply(range, next); });
       await context.sync();
+
+      if (cycle.name && cycle.read) {
+        var after = context.workbook.getActiveCell();
+        cycle.load(after);
+        await context.sync();
+        rememberAlias(cycle.name, cycle.read(after), next);
+      }
     });
   } catch (error) {
     console.error("FinFormat:", error);
@@ -114,13 +154,17 @@ async function runCycle(event, cycle) {
 // ---------- os 3 ciclos ----------
 
 var fontCycleDef = {
+  name: "font",
   load: function (cell) { cell.load("format/font/color"); },
-  next: function (cell) { return nextItem(window.FINFORMAT_CONFIG.fontColors, cell.format.font.color); },
+  read: function (cell) { return cell.format.font.color; },
+  next: function (cell) { return nextItem(window.FINFORMAT_CONFIG.fontColors, cell.format.font.color, "font"); },
   apply: function (range, color) { range.format.font.color = color; }
 };
 
 var fillCycleDef = {
+  name: "fill",
   load: function (cell) { cell.load("format/fill/color"); },
+  read: function (cell) { return cell.format.fill.color; },
   next: function (cell) {
     var list = window.FINFORMAT_CONFIG.fillColors;
     var current = cell.format.fill.color;
@@ -128,7 +172,7 @@ var fillCycleDef = {
     // branco não for, ele próprio, uma cor escolhida no ciclo.
     var hasWhite = list.some(function (c) { return norm(c) === "#FFFFFF"; });
     if (!hasWhite && norm(current) === "#FFFFFF") current = null;
-    return nextItem(list, current);
+    return nextItem(list, current, "fill");
   },
   apply: function (range, color) {
     if (color == null) range.format.fill.clear();
@@ -137,8 +181,10 @@ var fillCycleDef = {
 };
 
 var numberCycleDef = {
+  name: "number",
   load: function (cell) { cell.load("numberFormat"); },
-  next: function (cell) { return nextItem(window.FINFORMAT_CONFIG.numberFormats, cell.numberFormat[0][0]); },
+  read: function (cell) { return cell.numberFormat[0][0]; },
+  next: function (cell) { return nextItem(window.FINFORMAT_CONFIG.numberFormats, cell.numberFormat[0][0], "number"); },
   apply: function (range, format) { range.numberFormat = format; } // valor único vale para todas as células
 };
 

@@ -349,7 +349,7 @@
 
   function applyOne(tab, value) {
     var def = { font: fontCycleDef, fill: fillCycleDef, number: numberCycleDef }[tab];
-    var oneShot = { load: function () {}, next: function () { return value; }, apply: def.apply };
+    var oneShot = { name: def.name, load: def.load, read: def.read, next: function () { return value; }, apply: def.apply };
     runCycle(null, oneShot).then(function () { setStatus("Aplicado à seleção (Ctrl+Z desfaz).", "ok"); });
   }
 
