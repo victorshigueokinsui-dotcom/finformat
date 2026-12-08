@@ -7,8 +7,8 @@
   <title>FinFormat</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
   <!-- Ao alterar os .js/.css, aumente o número de ?v= para o Excel buscar a versão nova -->
-  <script src="commands.js?v=4"></script>
-  <link rel="stylesheet" href="taskpane.css?v=4" />
+  <script src="commands.js?v=5"></script>
+  <link rel="stylesheet" href="taskpane.css?v=5" />
 </head>
 <body>
   <header class="top">
@@ -32,6 +32,16 @@
     <div class="row-actions">
       <button class="btn" id="btnCopy" type="button">Copiar</button>
       <button class="btn" id="btnImport" type="button">Importar</button>
+    </div>
+  </details>
+
+  <details class="backup" id="diag">
+    <summary>Diagnóstico dos atalhos</summary>
+    <p class="hint">Mostra o que o Excel tem registrado para cada ciclo. "nenhum" = o atalho não está ativo.</p>
+    <pre id="diagText" class="diag">—</pre>
+    <div class="row-actions">
+      <button class="btn" id="btnDiag" type="button">Atualizar</button>
+      <button class="btn" id="btnReapply" type="button">Reaplicar atalhos</button>
     </div>
   </details>
 
@@ -62,6 +72,6 @@
     </section>
   </template>
 
-  <script src="taskpane.js?v=4"></script>
+  <script src="taskpane.js?v=5"></script>
 </body>
 </html>

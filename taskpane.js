@@ -406,15 +406,46 @@
     setStatus(ok ? "Copiado." : "Selecione o texto e use Ctrl+C.", ok ? "ok" : "");
   }
 
-  // Se o Office perdeu os atalhos personalizados (ex.: limpeza de cache), reaplica os salvos.
+  // Mostra o que o Excel tem registrado e reaplica os atalhos salvos quando faltam.
+  function showDiagnostics() {
+    var out = $("#diagText");
+    var lines = ["KeyboardShortcuts 1.1: " + (shortcutApi ? "sim" : "não")];
+    if (!shortcutApi || !Office.actions.getShortcuts) { out.textContent = lines.join("\n"); return Promise.resolve(); }
+    return Office.actions.getShortcuts().then(function (cur) {
+      Object.keys(ACTIONS).forEach(function (t) {
+        var id = ACTIONS[t].id, v = cur ? cur[id] : undefined;
+        lines.push(ACTIONS[t].title + ": " + (v === null ? "nenhum (Excel/outro escolhido)" : (v || "nenhum")) +
+                   "   salvo: " + saved.shortcuts[id]);
+      });
+      out.textContent = lines.join("\n");
+      return cur;
+    }).catch(function (e) {
+      lines.push("Erro ao ler atalhos: " + (e && e.message ? e.message : e));
+      out.textContent = lines.join("\n");
+    });
+  }
+
+  function reapplyShortcuts(silent) {
+    if (!shortcutApi) { if (!silent) setStatus("Este Excel não permite registrar atalhos pelo suplemento.", "error"); return Promise.resolve(); }
+    return Office.actions.replaceShortcuts(clone(saved.shortcuts))
+      .then(function () { if (!silent) setStatus("Atalhos registrados.", "ok"); return showDiagnostics(); })
+      .catch(function (e) {
+        if (!silent) setStatus("O Excel recusou os atalhos: " + (e && e.message ? e.message : e), "error");
+        return showDiagnostics();
+      });
+  }
+
+  // Se o Office perdeu os atalhos (cache limpo, Office "zerado"), registra de novo os salvos.
   function syncShortcutsFromSaved() {
     if (!shortcutApi || !Office.actions.getShortcuts) return;
     Office.actions.getShortcuts().then(function (current) {
       var need = Object.keys(saved.shortcuts).some(function (k) {
-        return current && current[k] !== null && current[k] !== undefined && current[k] !== saved.shortcuts[k];
+        var v = current ? current[k] : undefined;
+        return v !== null && v !== saved.shortcuts[k];   // null = usuário escolheu outra ação: respeita
       });
-      if (need) return Office.actions.replaceShortcuts(clone(saved.shortcuts));
-    }).catch(function () {});
+      if (need) return reapplyShortcuts(true);
+      return showDiagnostics();
+    }).catch(function () { showDiagnostics(); });
   }
 
   function applyOfficeTheme() {
@@ -440,6 +471,8 @@
     $("#btnReset").onclick = resetDefaults;
     $("#btnImport").onclick = doImport;
     $("#btnCopy").onclick = doCopy;
+    $("#btnDiag").onclick = function () { showDiagnostics(); };
+    $("#btnReapply").onclick = function () { reapplyShortcuts(false); };
     syncShortcutsFromSaved();
   });
 })();

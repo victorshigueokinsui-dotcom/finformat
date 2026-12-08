@@ -135,3 +135,6 @@ select.btn { padding-right: 6px; }
 .status.dirty { color: var(--warn-text); }
 .status.ok { color: var(--accent); }
 .status.error { color: var(--err); }
+
+.diag { white-space: pre-wrap; font-family: Consolas, "Cascadia Mono", monospace; font-size: 11px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius); padding: 6px; margin: 0; }
